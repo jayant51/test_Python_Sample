@@ -1,0 +1,94 @@
+---
+apiVersion: image.openshift.io/v1
+kind: ImageStream
+metadata:
+  name: python-app
+  labels:
+    app: python-app
+---
+apiVersion: build.openshift.io/v1
+kind: BuildConfig
+metadata:
+  name: python-app
+  labels:
+    app: python-app
+spec:
+  output:
+    to:
+      kind: DockerImage
+      name: image-registry.openshift-image-registry.svc:5000/${NAMESPACE}/python-app:latest
+  source:
+    type: Git
+    git:
+      uri: https://github.com/your-repo/devfile-sample-python-basic-main.git
+    contextDir: .
+  strategy:
+    type: Docker
+    dockerStrategy:
+      dockerfilePath: docker/Dockerfile
+  triggers:
+    - type: ConfigChange
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: my-python
+  labels:
+    app: python-app
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: python-app
+  template:
+    metadata:
+      labels:
+        app: python-app
+    spec:
+      containers:
+        - name: my-python
+          image: image-registry.openshift-image-registry.svc:5000/${NAMESPACE}/python-app:latest
+          ports:
+            - name: http
+              containerPort: 8081
+              protocol: TCP
+          resources:
+            requests:
+              memory: "50Mi"
+              cpu: "10m"
+            limits:
+              memory: "100Mi"
+              cpu: "50m"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: my-python
+  labels:
+    app: python-app
+spec:
+  ports:
+    - name: http-8081
+      port: 8081
+      protocol: TCP
+      targetPort: 8081
+  selector:
+    app: python-app
+---
+apiVersion: route.openshift.io/v1
+kind: Route
+metadata:
+  name: my-python
+  labels:
+    app: python-app
+spec:
+  to:
+    kind: Service
+    name: my-python
+  port:
+    targetPort: http-8081
+  tls:
+    termination: edge
+    insecureEdgeTerminationPolicy: Redirect
+
+# Made with Bob
